@@ -1,0 +1,1159 @@
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { createRoot } from 'react-dom/client';
+import { HashRouter as Router, Routes, Route, Link, useNavigate, useParams } from 'react-router-dom';
+import { initializeApp } from 'firebase/app';
+import { getAuth, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, onAuthStateChanged } from 'firebase/auth';
+import { getFunctions, httpsCallable, connectFunctionsEmulator } from 'firebase/functions';
+import { getFirestore, doc, onSnapshot, setDoc, collection, query, orderBy, addDoc, updateDoc, arrayUnion, where, getDocs, GeoPoint } from 'firebase/firestore';
+import { useQuery, useQueryClient, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { motion, AnimatePresence, useAnimation } from 'framer-motion';
+import { useSwipeable } from 'react-swipeable';
+import { Camera, Mic, Users, Trophy, Sparkles, X, Play, Volume2, RefreshCw, Pause, ChevronUp, FastForward, Search, Info, Share, Moon, Sun, Image, Music, Heart, MessageCircle, BookOpen, MapPin, Plus, Bookmark, History } from 'lucide-react';
+import axios from 'axios';
+import { LoadScript, useLoadScript } from '@react-google-maps/api';
+
+// --- FIREBASE CONFIGURATION ---
+const firebaseConfig = {
+  apiKey: "AIzaSyA942oDufvbGQouzJcdsGKT7IGgzFu7Xao",
+  authDomain: "biblejourney-9c4db.firebaseapp.com",
+  projectId: "biblejourney-9c4db",
+  storageBucket: "biblejourney-9c4db.firebasestorage.app",
+  messagingSenderId: "142195831890",
+  appId: "1:142195831890:web:94e7b094469ad42d1a5b8b",
+  measurementId: "G-D99B9DDQ02"
+};const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const functions = getFunctions(app);// Use emulator for local development
+if (window.location.hostname === 'localhost') {
+  connectFunctionsEmulator(functions, 'localhost', 5001);
+}const firestore = getFirestore(app);
+const queryClient = new QueryClient();
+const libraries = ['places' as const]; // For Google Maps
+
+const Home: React.FC = () => {
+  const [user, setUser] = useState<any>(null);
+  const [phone, setPhone] = useState('');
+  const [code, setCode] = useState('');
+  const [confirmationResult, setConfirmationResult] = useState<any>(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      if (u) navigate('/journey');
+    });
+    return unsubscribe;
+  }, [navigate]);
+
+  const signInGmail = async () => {
+    const provider = new GoogleAuthProvider();
+    await signInWithPopup(auth, provider);
+  };
+
+  const signInPhone = async () => {
+    const recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
+    const confirmation = await signInWithPhoneNumber(auth, phone, recaptchaVerifier);
+    setConfirmationResult(confirmation);
+  };
+
+  const verifyCode = async () => {
+    await confirmationResult.confirm(code);
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white flex flex-col items-center justify-center p-6 font-sans relative overflow-hidden">
+      {/* Animated Background Elements */}
+      <div className="absolute inset-0">
+        <motion.div
+          animate={{
+            scale: [1, 1.2, 1],
+            opacity: [0.3, 0.5, 0.3],
+          }}
+          transition={{
+            duration: 8,
+            repeat: Infinity,
+            ease: "linear"
+          }}
+          className="absolute top-20 left-20 w-64 h-64 bg-blue-900/10 rounded-full blur-3xl"
+        />
+        <motion.div
+          animate={{
+            scale: [1.2, 1, 1.2],
+            opacity: [0.2, 0.4, 0.2],
+          }}
+          transition={{
+            duration: 10,
+            repeat: Infinity,
+            ease: "linear"
+          }}
+          className="absolute bottom-20 right-20 w-96 h-96 bg-indigo-900/10 rounded-full blur-3xl"
+        />
+        <motion.div
+          animate={{
+            x: [0, 20, 0],
+          }}
+          transition={{
+            duration: 15,
+            repeat: Infinity,
+            ease: "easeInOut"
+          }}
+          className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-blue-500/5 rounded-full blur-2xl"
+        />
+      </div>
+      
+      <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent pointer-events-none" />
+      
+      <motion.div initial={{ y: -30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 1 }} className="text-center mb-12 relative z-10 max-w-4xl">
+        <motion.div
+          animate={{
+            backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"],
+          }}
+          transition={{
+            duration: 8,
+            repeat: Infinity,
+            ease: "linear"
+          }}
+          className="text-7xl md:text-9xl font-serif italic mb-6 tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-amber-200 via-white to-blue-200"
+        >
+          BibleJourney
+        </motion.div>
+        
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.5 }}
+          className="space-y-4"
+        >
+          <div className="flex items-center justify-center gap-6">
+            <div className="h-px w-16 bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
+            <p className="text-amber-400 uppercase tracking-[0.6em] text-[11px] font-black">Divine Immersion</p>
+            <div className="h-px w-16 bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
+          </div>
+          
+          <motion.p 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.8 }}
+            className="text-xl md:text-2xl text-white/80 font-light max-w-2xl mx-auto leading-relaxed"
+          >
+            Transform scripture into a living, breathing cinematic experience
+          </motion.p>
+        </motion.div>
+
+        {/* Feature Pills */}
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 1 }}
+          className="flex flex-wrap justify-center gap-3 mt-8"
+        >
+          {['AI Art', ' Sacred Music', ' Smart Insights', ' Personal Prayers', ' Interactive Quizzes', ' Mobile Ready'].map((feature, i) => (
+            <motion.span
+              key={feature}
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 1.2 + i * 0.1 }}
+              className="px-4 py-2 bg-white/10 backdrop-blur-md border border-white/20 rounded-full text-xs font-medium text-white/90"
+            >
+              {feature}
+            </motion.span>
+          ))}
+        </motion.div>
+      </motion.div>
+
+      {!user ? (
+        <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 1.5 }} className="flex flex-col gap-6 w-full max-w-sm relative z-10">
+          <motion.button 
+            onClick={signInGmail} 
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            className="group bg-white text-slate-900 p-6 rounded-[2.5rem] shadow-2xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-4 transition-all hover:shadow-amber-500/20"
+          >
+            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className="w-5" />
+            Sign in with Google
+            <motion.div
+              animate={{ x: [0, 5, 0] }}
+              transition={{ duration: 2, repeat: Infinity }}
+              className="w-2 h-2 bg-amber-500 rounded-full"
+            />
+          </motion.button>
+          
+          <div className="flex items-center gap-4 py-2">
+            <div className="h-px bg-white/10 flex-1"></div>
+            <span className="text-[8px] font-black text-white/30 uppercase tracking-widest">or Spirit Link</span>
+            <div className="h-px bg-white/10 flex-1"></div>
+          </div>
+
+          <motion.input 
+            type="tel" 
+            value={phone} 
+            onChange={(e) => setPhone(e.target.value)} 
+            placeholder="+1 (555) 000-0000" 
+            className="w-full bg-white/5 border border-white/10 p-6 rounded-[2.5rem] text-white outline-none focus:ring-2 focus:ring-amber-500/50 transition-all text-center font-bold tracking-wider placeholder:text-white/20"
+            whileFocus={{ scale: 1.02 }}
+          />
+          <motion.button 
+            onClick={signInPhone} 
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            className="bg-gradient-to-r from-amber-600 to-amber-500 border border-amber-400/30 text-amber-100 p-6 rounded-[2.5rem] font-black text-[10px] tracking-widest uppercase transition-all hover:shadow-amber-500/30"
+          >
+            Request Divine Key
+          </motion.button>
+          
+          {confirmationResult && (
+            <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col gap-4 mt-4">
+              <input 
+                type="text" 
+                value={code} 
+                onChange={(e) => setCode(e.target.value)} 
+                placeholder="000000" 
+                className="bg-emerald-500/10 border border-emerald-500/30 p-6 rounded-[2.5rem] text-emerald-400 text-center tracking-[1em] text-2xl font-black outline-none"
+              />
+              <motion.button 
+                onClick={verifyCode} 
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                className="bg-gradient-to-r from-emerald-600 to-emerald-500 p-6 rounded-[2.5rem] shadow-2xl font-black uppercase tracking-widest text-xs transition-all"
+              >
+                Verify Key
+              </motion.button>
+            </motion.div>
+          )}
+          <div id="recaptcha-container"></div>
+        </motion.div>
+      ) : (
+        <motion.button 
+          onClick={() => navigate('/journey')} 
+          initial={{ scale: 0.9 }}
+          animate={{ scale: 1 }}
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.95 }}
+          className="bg-gradient-to-r from-amber-500 via-amber-400 to-amber-300 p-8 rounded-[3rem] shadow-2xl px-24 font-black uppercase text-xs tracking-[0.5em] text-black transition-all hover:shadow-amber-500/50"
+        >
+          Enter The Sanctuary
+        </motion.button>
+      )}
+
+      {/* Bottom Quote */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 2 }}
+        className="absolute bottom-8 text-center max-w-md"
+      >
+        <p className="text-white/40 text-xs italic">*"For where two or three gather in my name, there am I with them."*</p>
+        <p className="text-white/20 text-[10px] mt-2">Matthew 18:20</p>
+        <p className="text-amber-500/50 text-[8px] mt-4 uppercase tracking-widest">Born on a Friday Night</p>
+      </motion.div>
+    </motion.div>
+  );
+};
+
+const App: React.FC = () => (
+  <QueryClientProvider client={queryClient}>
+    <LoadScript googleMapsApiKey={process.env.REACT_APP_GOOGLE_MAPS_KEY || ''} libraries={libraries}>
+      <Router>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/journey" element={<Journey />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/gallery" element={<HeavenlyGallery />} />
+          <Route path="/group/:id" element={<GroupChat />} />
+        </Routes>
+      </Router>
+    </LoadScript>
+  </QueryClientProvider>
+);
+
+const Journey: React.FC = () => {
+  const navigate = useNavigate();
+  const controls = useAnimation();  // -- Core State --
+  const [book, setBook] = useState('GEN');
+  const [chapter, setChapter] = useState(1);
+  const [bibleVersion, setBibleVersion] = useState('de4e12af7f28f599-01'); // Default to KJV
+  const [text, setText] = useState('');
+  const [audioUrl, setAudioUrl] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [musicUrl, setMusicUrl] = useState('');
+  const [insights, setInsights] = useState('');
+  const [selectedVoice, setSelectedVoice] = useState('JBFqnCBsd6RMkjVDRZzb'); // Gorge as default
+  const [lastProcessedText, setLastProcessedText] = useState('');
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [arMode, setArMode] = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
+  const [scrollSpeed, setScrollSpeed] = useState(1);
+  const [tags, setTags] = useState<string[]>([]);
+  const [relatedVideos, setRelatedVideos] = useState<any[]>([]);
+  const [relatedSocial, setRelatedSocial] = useState<any[]>([]);
+  const [relatedGroups, setRelatedGroups] = useState<any[]>([]);
+  const [externalGroups, setExternalGroups] = useState<any[]>([]);
+  const [locationToggle, setLocationToggle] = useState(false);
+  const [userLocation, setUserLocation] = useState<{lat: number, lng: number, city?: string} | null>(null);
+  const [currentWordIndex, setCurrentWordIndex] = useState(0);
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [showGallery, setShowGallery] = useState(false);
+  const [showQuiz, setShowQuiz] = useState(false);
+  const [showPrayer, setShowPrayer] = useState(false);
+  const [showShare, setShowShare] = useState(false);
+  const [quiz, setQuiz] = useState<any>(null);
+  const [prayer, setPrayer] = useState('');
+  const [showCommand, setShowCommand] = useState(false);
+  const [commandText, setCommandText] = useState('');
+  const [isProcessing, setIsProcessing] = useState(false);  // Bible versions
+  const bibleVersions = [
+    { id: 'de4e12af7f28f599-01', name: 'King James Version (KJV)', abbreviation: 'KJV' },
+    { id: '06125adad2d5898a-01', name: 'New International Version (NIV)', abbreviation: 'NIV' },
+    { id: '9879dbb7cfe39e4d-01', name: 'English Standard Version (ESV)', abbreviation: 'ESV' },
+    { id: '01b29f4d52f6a8c1-01', name: 'New Living Translation (NLT)', abbreviation: 'NLT' },
+    { id: 'c24e4fd8e7e577c6-01', name: 'New King James Version (NKJV)', abbreviation: 'NKJV' }
+  ];  // Voice options
+  const voices = [
+    { id: 'JBFqnCBsd6RMkjVDRZzb', name: 'Gorge' },
+    { id: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah' },
+    { id: 'SOYHLrjzK2X1ezoPC6cr', name: 'Harry' },
+    { id: 'cgSgspJ2msm6clMCkdW9', name: 'Jessica' }
+  ];  // Cache functions
+  const getCachedImage = (key: string) => {
+    const shortKey = `${book}-${chapter}-${key.substring(0, 20)}`;
+    const cached = localStorage.getItem(`bible-image-${shortKey}`);
+    return cached ? JSON.parse(cached) : null;
+  };  const setCachedImage = (key: string, imageData: string) => {
+    const shortKey = `${book}-${chapter}-${key.substring(0, 20)}`;
+    const cacheData = {
+      data: imageData,
+      timestamp: Date.now(),
+      book,
+      chapter,
+      key: shortKey
+    };try {
+  localStorage.setItem(`bible-image-${shortKey}`, JSON.stringify(cacheData));
+  cleanupOldImages();
+} catch (error) {
+  console.error('LocalStorage quota exceeded, cleaning old cache...');
+  cleanupOldImages();
+  try {
+    localStorage.setItem(`bible-image-${shortKey}`, JSON.stringify(cacheData));
+  } catch (retryError) {
+    console.error('Still cannot cache image:', retryError);
+  }
+}  };  const cleanupOldImages = () => {
+    const images = getAllCachedImages();
+    const sortedImages = images.sort((a, b) => b.timestamp - a.timestamp);if (sortedImages.length > 12) {
+  const toRemove = sortedImages.slice(12);
+  toRemove.forEach(img => {
+    try {
+      localStorage.removeItem(`bible-image-${img.key}`);
+    } catch (e) {
+      console.error('Error removing old image:', e);
+    }
+  });
+  console.log(`Cleaned up ${toRemove.length} old images`);
+}  };  const getCachedMusic = (key: string) => {
+    const cached = localStorage.getItem(`bible-music-${key}`);
+    return cached ? JSON.parse(cached) : null;
+  };  const setCachedMusic = (key: string, musicData: string) => {
+    const cacheData = {
+      data: musicData,
+      timestamp: Date.now(),
+      book,
+      chapter,
+      key: key
+    };
+    localStorage.setItem(`bible-music-${key}`, JSON.stringify(cacheData));
+    cleanupOldMusic();
+  };  const cleanupOldMusic = () => {
+    const music = getAllCachedMusic();
+    const sortedMusic = music.sort((a, b) => b.timestamp - a.timestamp);if (sortedMusic.length > 12) {
+  const toRemove = sortedMusic.slice(12);
+  toRemove.forEach(music => {
+    try {
+      localStorage.removeItem(`bible-music-${music.key}`);
+    } catch (e) {
+      console.error('Error removing old music:', e);
+    }
+  });
+  console.log(`Cleaned up ${toRemove.length} old music files`);
+}  };  const getAllCachedImages = () => {
+    const images: any[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('bible-image-')) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(key) || '{}');
+          images.push(cached);
+        } catch (e) {
+          console.error('Error parsing cached image:', e);
+        }
+      }
+    }
+    return images.sort((a, b) => b.timestamp - a.timestamp);
+  };  const getAllCachedMusic = () => {
+    const music: any[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith('bible-music-')) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(key) || '{}');
+          music.push(cached);
+        } catch (e) {
+          console.error('Error parsing cached music:', e);
+        }
+      }
+    }
+    return music.sort((a, b) => b.timestamp - a.timestamp);
+  };  // -- Refs --
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const musicRef = useRef<HTMLAudioElement>(null);
+  const wordRefs = useRef<HTMLSpanElement[]>([]);  // -- Queries --
+  const { data: books } = useQuery({
+    queryKey: ['bibleBooks'],
+    queryFn: async () => {
+      console.log('Frontend: Fetching bible books...');
+      const response = await fetch('http://localhost:5001/biblejourney-9c4db/us-central1/fetchBibleBooks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: {} })
+      });
+      console.log('Frontend: Response status:', response.status);
+      console.log('Frontend: Response headers:', response.headers);  if (!response.ok) {
+    const errorText = await response.text();
+    console.error('Frontend: Error response:', errorText);
+    throw new Error(`HTTP error! status: ${response.status}`);
+  }
+  
+  const result = await response.json();
+  console.log('Frontend: Received data:', result);
+  return result;
+},  });  const { data: chapterData, isLoading: chapterLoading } = useQuery({
+    queryKey: ['bible', book, chapter, bibleVersion],
+    queryFn: async () => {
+      console.log('Frontend: Fetching bible chapter...', { book, chapter, bibleVersion });
+      const response = await fetch('http://localhost:5001/biblejourney-9c4db/us-central1/fetchBible', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: { book, chapter, bibleVersion } })
+      });
+      console.log('Frontend: Chapter response status:', response.status);  if (!response.ok) {
+    const errorText = await response.text();
+    console.error('Frontend: Chapter error response:', errorText);
+    throw new Error(`HTTP error! status: ${response.status}`);
+  }
+  
+  const result = await response.json();
+  console.log('Frontend: Received chapter data:', result);
+  return result;
+},
+staleTime: 60 * 60 * 1000, // 1 hour cache (server has 24hr cache)
+refetchOnWindowFocus: false,  });  // -- Actions --
+  useEffect(() => {
+    if (chapterData) {
+      const data = chapterData as any;
+      const htmlContent = data.data?.content || data.data?.data?.content || '';
+      const cleanText = htmlContent.replace(/<[^>]*>/g, '').replace(/ /g, ' ').trim();
+      console.log('Extracted Bible text:', cleanText.substring(0, 200) + '...');
+      setText(cleanText);
+      setIsPlaying(false);
+      triggerSacredEnhancements(cleanText);
+      if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;  extractTags(cleanText);
+
+  saveToHistory(book, chapter);
+}  }, [chapterData]);  useEffect(() => {
+    console.log('Audio URL changed:', audioUrl ? 'SET' : 'NULL');
+    console.log('Music URL changed:', musicUrl ? 'SET' : 'NULL');
+  }, [audioUrl, musicUrl]);  const triggerSacredEnhancements = async (txt: string) => {
+    if (!txt || txt === lastProcessedText) {
+      console.log('Skipping duplicate processing for text:', txt?.substring(0, 50));
+      return;
+    }console.log('Processing new text:', txt.substring(0, 100) + '...');
+setLastProcessedText(txt);
+
+try {
+  const insightRes = await httpsCallable(functions, 'aiInsight')({
+    prompt: `Provide a structured JSON response for ${book} ${chapter}: {
+      "summary": "Brief summary for image prompt",
+      "musicTheme": "Theme for music like spiritual calm",
+      "insights": "Key insights",
+      "quiz": {"question": "Quiz question", "options": ["A", "B", "C"], "answer": "A"},
+      "prayer": "Personalized prayer"
+    }`
+  });
+  console.log('AI Insight received:', insightRes.data);
+  
+  let parsed = { summary: "", imagePrompt: "sacred temple", musicMood: "Ethereal", musicTheme: "Ethereal", insights: "", quiz: null, prayer: "" };
+  try {
+    const content = (insightRes.data as any).content;
+    parsed = typeof content === 'string' ? JSON.parse(content) : content;
+    
+    if (typeof parsed.summary === 'object' && parsed.summary !== null) {
+      const summaryObj = parsed.summary as any;
+      
+      if (summaryObj.summary) {
+        parsed.summary = summaryObj.summary;
+      } else if (summaryObj.message) {
+        parsed.summary = summaryObj.message;
+      } else if (summaryObj.theme) {
+        parsed.summary = `Theme: ${summaryObj.theme}. ${summaryObj.message || ''} ${summaryObj.lesson || ''}`;
+      } else {
+        parsed.summary = JSON.stringify(summaryObj);
+      }
+    }
+  } catch (e) {
+    const content = (insightRes.data as any).content;
+    if (typeof content === 'object' && content !== null && content.summary) {
+      parsed.summary = typeof content.summary === 'string' ? content.summary : JSON.stringify(content.summary);
+    } else {
+      parsed.summary = (insightRes.data as any).content || "No insight available.";
+    }
+  }
+  if (typeof parsed.summary !== 'string' || parsed.summary === null) {
+    parsed.summary = JSON.stringify(parsed.summary);
+  }
+  setInsights(parsed.insights);
+  setQuiz(parsed.quiz);
+  setPrayer(parsed.prayer);
+  
+  const imageKey = parsed.summary;
+  let cachedImage = getCachedImage(imageKey);
+  if (cachedImage) {
+    setImageUrl(`data:image/png;base64,${cachedImage.data}`);
+  } else {
+    const imageRes = await httpsCallable(functions, 'generateImage')({ prompt: parsed.summary });
+    const imageData = (imageRes.data as any).image;
+    if (imageData) {
+      setCachedImage(imageKey, imageData);
+      setImageUrl(`data:image/png;base64,${imageData}`);
+    }
+  }
+  
+  const musicKey = `${book}-${chapter}`;
+  let cachedMusic = getCachedMusic(musicKey);
+  if (cachedMusic) {
+    setMusicUrl(`data:audio/mp3;base64,${cachedMusic.data}`);
+  } else {
+    const musicRes = await httpsCallable(functions, 'generateMusic')({ theme: parsed.musicTheme });
+    const musicData = (musicRes.data as any).music;
+    if (musicData) {
+      setCachedMusic(musicKey, musicData);
+      setMusicUrl(`data:audio/mp3;base64,${musicData}`);
+    }
+  }
+  
+  const ttsRes = await httpsCallable(functions, 'tts')({ text: txt, voiceId: selectedVoice });
+  const audioData = (ttsRes.data as any).audio;
+  if (audioData) {
+    setAudioUrl(`data:audio/mp3;base64,${audioData}`);
+  }
+} catch (error) {
+  console.error('Enhancements failed:', error);
+}  };  useEffect(() => {
+    if (locationToggle && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(async (position) => {
+        const { latitude, longitude } = position.coords;
+        setUserLocation({ lat: latitude, lng: longitude });
+        const geocoder = new window.google.maps.Geocoder();
+        geocoder.geocode({ location: { lat: latitude, lng: longitude } }, (results, status) => {
+          if (status === 'OK' && results?.[0]) {
+            const city = results[0].address_components.find(comp => comp.types.includes('locality'))?.long_name;
+            setUserLocation(prev => prev ? ({ ...prev, city }) : null);
+          }
+        });
+      });
+    }
+  }, [locationToggle]);  const extractTags = async (txt: string) => {
+    try {
+      const extractTagsFn = httpsCallable(functions, 'extractTags');
+      const result = await extractTagsFn({ text: txt });
+      setTags((result.data as any).tags || []);
+    } catch (e) {
+      console.error('Tag extraction failed', e);
+    }
+  };  const saveToHistory = async (bk: string, ch: number) => {
+    if (auth.currentUser) {
+      const userRef = doc(firestore, 'users', auth.currentUser.uid);
+      await updateDoc(userRef, {
+        history: arrayUnion({ book: bk, chapter: ch, timestamp: Date.now() })
+      });
+    }
+  };  useEffect(() => {
+    if (tags.length > 0) {
+      const fetchMedia = async () => {
+        try {
+          const fetchRelatedMediaFn = httpsCallable(functions, 'fetchRelatedMedia');
+          const result = await fetchRelatedMediaFn({ tags, book, chapter });
+          setRelatedVideos((result.data as any).videos || []);
+          setRelatedSocial((result.data as any).social || []);
+        } catch (e) {
+          console.error('Media fetch failed', e);
+        }
+      };
+      fetchMedia();
+      const interval = setInterval(fetchMedia, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [tags]);  useEffect(() => {
+    if (tags.length > 0) {
+      const q = query(collection(firestore, 'groups'), where('book', '==', book), where('chapter', '==', chapter), where('tags', 'array-contains-any', tags));
+      const unsubscribe = onSnapshot(q, (snap) => {
+        let groups = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
+        if (locationToggle && userLocation?.city) {
+          groups = groups.filter(g => g.creatorLocation?.city === userLocation.city);
+        }
+        setRelatedGroups(groups.filter(g => g.type === 'internal'));
+      });
+      return unsubscribe;
+    }
+  }, [tags, locationToggle, userLocation]);  useEffect(() => {
+    if (tags.length > 0) {
+      const fetchExternal = async () => {
+        try {
+          const fetchExternalGroupsFn = httpsCallable(functions, 'fetchExternalGroups');
+          const result = await fetchExternalGroupsFn({ tags, book, chapter });
+          setExternalGroups((result.data as any).groups || []);
+        } catch (e) {
+          console.error('External groups fetch failed', e);
+        }
+      };
+      fetchExternal();
+    }
+  }, [tags]);  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      const words = text.split(' ');
+      const totalWords = words.length;
+      audio.ontimeupdate = () => {
+        if (audio.duration) {
+          const progress = audio.currentTime / audio.duration;
+          const index = Math.floor(progress * totalWords);
+          setCurrentWordIndex(index);
+          const currentWordEl = wordRefs.current[index];
+          if (currentWordEl && scrollContainerRef.current) {
+            const container = scrollContainerRef.current;
+            const rect = currentWordEl.getBoundingClientRect();
+            const containerRect = container.getBoundingClientRect();
+            container.scrollTop += rect.top - containerRect.top - (containerRect.height / 2) + (rect.height / 2);
+          }
+        }
+      };
+    }
+  }, [text, audioUrl]);  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (container) {
+      const preventScroll = (e: WheelEvent) => {
+        if (isPlaying) e.preventDefault();
+      };
+      container.addEventListener('wheel', preventScroll, { passive: false });
+      return () => container.removeEventListener('wheel', preventScroll);
+    }
+  }, [isPlaying]);  const createGroup = async () => {
+    if (auth.currentUser && userLocation) {
+      const createGroupFn = httpsCallable(functions, 'createGroup');
+      const result = await createGroupFn({
+        name: newGroupName,
+        book,
+        chapter,
+        tags,
+        creatorLocation: { city: userLocation.city, coordinates: new GeoPoint(userLocation.lat, userLocation.lng) }
+      });
+      joinGroup((result.data as any).groupId);
+      setShowCreateGroup(false);
+    }
+  };  const joinGroup = async (groupId: string) => {
+    if (auth.currentUser) {
+      const groupRef = doc(firestore, 'groups', groupId);
+      await updateDoc(groupRef, { members: arrayUnion(auth.currentUser.uid) });
+      const userRef = doc(firestore, 'users', auth.currentUser.uid);
+      await updateDoc(userRef, { joinedGroups: arrayUnion(groupId) });
+    }
+  };  const addBookmark = async (verse: string) => {
+    if (auth.currentUser) {
+      const userRef = doc(firestore, 'users', auth.currentUser.uid);
+      await updateDoc(userRef, {
+        bookmarks: arrayUnion({ book, chapter, verse, timestamp: Date.now() })
+      });
+    }
+  };  const renderText = () => {
+    const words = text.split(' ');
+    wordRefs.current = [];
+    return words.map((word, i) => (
+      <span key={i} ref={el => wordRefs.current[i] = el!} className={i === currentWordIndex ? 'highlighted text-gold' : ''}>
+        {word}{' '}
+        {i % 10 === 0 && <Bookmark size={12} onClick={() => addBookmark(words.slice(i, i+10).join(' '))} className="cursor-pointer text-gold/50 hover:text-gold" />}
+      </span>
+    ));
+  };  const executeCommand = async () => {
+    setIsProcessing(true);
+    try {
+      // Use AI to interpret command and navigate
+      const insightRes = await httpsCallable(functions, 'aiInsight')({
+        prompt: `Interpret this command for Bible navigation: ${commandText}. Return JSON: {"book": "GEN", "chapter": 1}`
+      });
+      const parsed = JSON.parse((insightRes.data as any).content);
+      setBook(parsed.book);
+      setChapter(parsed.chapter);
+      setShowCommand(false);
+    } catch (e) {
+      console.error('Command failed', e);
+    }
+    setIsProcessing(false);
+  };  return (
+    <>
+      <div className={`min-h-screen ${theme === 'dark' ? 'bg-gradient-to-br from-black to-gray-900' : 'bg-gradient-to-br from-white to-gray-100'} text-${theme === 'dark' ? 'white' : 'black'} flex relative font-sans`}>
+        <div className="flex-1 p-8 overflow-y-auto relative" ref={scrollContainerRef}>
+          {chapterLoading ? <div className="text-center">Loading...</div> : renderText()}
+          {scrollContainerRef.current?.scrollTop === 0 && <button className="absolute top-2 left-1/2 transform -translate-x-1/2">Previous Page</button>}
+          {scrollContainerRef.current?.scrollTop + scrollContainerRef.current?.clientHeight >= scrollContainerRef.current?.scrollHeight - 10 && <button className="absolute bottom-2 left-1/2 transform -translate-x-1/2">Next Page</button>}
+        </div>
+        <div className="w-96 bg-black/40 backdrop-blur-xl border-l border-gold/30 p-6 flex flex-col gap-6 text-white shadow-2xl">
+          <div className="flex items-center justify-between">
+            <h3 className="text-gold text-xl font-serif italic">Related Content & Groups</h3>
+            <div className="flex gap-2">
+              <MapPin onClick={() => setLocationToggle(!locationToggle)} className={locationToggle ? 'text-gold' : 'text-white/50'} />
+              <Sun onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="text-gold" />
+            </div>
+          </div>
+          <div className="space-y-4">
+            <h4 className="text-gold font-bold">Videos & Sermons</h4>
+            {relatedVideos.map(v => (
+              <motion.a key={v.id} href={v.url} target="_blank" className="block p-3 bg-white/10 rounded-xl border border-gold/20 hover:bg-gold/10 transition-all">
+                {v.title}
+              </motion.a>
+            ))}
+          </div>
+          <div className="space-y-4">
+            <h4 className="text-gold font-bold">Short-Form Content (IG/TikTok)</h4>
+            {relatedSocial.map(s => (
+              <motion.a key={s.id} href={s.url} target="_blank" className="block p-3 bg-white/10 rounded-xl border border-gold/20 hover:bg-gold/10 transition-all">
+                {s.title}
+              </motion.a>
+            ))}
+          </div>
+          <div className="space-y-4">
+            <h4 className="text-gold font-bold">Related Groups</h4>
+            {relatedGroups.map(g => (
+              <div key={g.id} className="flex justify-between items-center p-3 bg-white/10 rounded-xl border border-gold/20">
+                <Link to={`/group/${g.id}`} className="text-gold font-medium">{g.name}</Link>
+                <button onClick={() => joinGroup(g.id)} className="text-gold/70 hover:text-gold">Join</button>
+              </div>
+            ))}
+            <button onClick={() => setShowCreateGroup(true)} className="w-full p-3 bg-gold/20 rounded-xl border border-gold/40 hover:bg-gold/30 transition-all flex items-center justify-center gap-2">
+              <Plus size={16} /> Create Group
+            </button>
+          </div>
+          <div className="space-y-4">
+            <h4 className="text-gold font-bold">External Groups (Telegram/WhatsApp)</h4>
+            {externalGroups.map(g => (
+              <a key={g.id} href={g.link} target="_blank" className="block p-3 bg-white/10 rounded-xl border border-gold/20 hover:bg-gold/10 transition-all">
+                {g.name}
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>  
+      <AnimatePresence>
+    {showCreateGroup && (
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center">
+        <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} className="bg-black/90 p-8 rounded-3xl border border-gold/30 max-w-md w-full">
+          <h2 className="text-gold text-2xl font-serif italic mb-4">Create Sacred Group</h2>
+          <input 
+            value={newGroupName} 
+            onChange={e => setNewGroupName(e.target.value)} 
+            placeholder="Group Name" 
+            className="w-full bg-white/5 border border-gold/20 p-4 rounded-xl text-white mb-4"
+          />
+          <div className="flex gap-4">
+            <button onClick={createGroup} className="flex-1 bg-gold/50 text-black p-4 rounded-xl font-bold hover:bg-gold/70">Create</button>
+            <button onClick={() => setShowCreateGroup(false)} className="flex-1 bg-white/10 text-white p-4 rounded-xl hover:bg-white/20">Cancel</button>
+          </div>
+        </motion.div>
+      </motion.div>
+    )}
+  </AnimatePresence>
+
+  <AnimatePresence>
+    {showPicker && (
+      <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-md flex items-end">
+        <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 25 }} className={`w-full ${theme === 'dark' ? 'bg-gradient-to-br from-slate-900 to-slate-800' : 'bg-gradient-to-br from-white to-gray-50'} rounded-t-[4rem] p-10 border-t border-white/10 max-h-[85vh] flex flex-col`}>
+          <div className="flex justify-between items-center mb-10">
+            <div className="flex items-center gap-3">
+              <div className={`w-12 h-12 rounded-full ${theme === 'dark' ? 'bg-amber-400/20' : 'bg-amber-100'} flex items-center justify-center`}>
+                <BookOpen size={20} className="text-amber-400" />
+              </div>
+              <div className="space-y-1">
+                <h2 className={`text-3xl font-serif italic tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>Sacred Library</h2>
+                <p className={`text-[8px] font-black uppercase tracking-[0.4em] ${theme === 'dark' ? 'text-amber-300' : 'text-amber-600'}`}>Choose your path</p>
+              </div>
+            </div>
+            <button onClick={() => setShowPicker(false)} className={`w-12 h-12 ${theme === 'dark' ? 'bg-slate-700 hover:bg-slate-600' : 'bg-gray-100 hover:bg-gray-200'} rounded-full flex items-center justify-center transition-all`}>
+              <X size={20} className={theme === 'dark' ? 'text-white' : 'text-gray-600'} />
+            </button>
+          </div>
+
+          <div className="mb-8">
+            <div className="flex items-center gap-2 mb-3">
+              <BookOpen size={16} className="text-amber-400" />
+              <span className={`text-sm font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>Bible Version</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {bibleVersions.map((version) => (
+                <button
+                  key={version.id}
+                  onClick={() => setBibleVersion(version.id)}
+                  className={`p-3 rounded-xl border transition-all text-left ${
+                    bibleVersion === version.id
+                      ? theme === 'dark' 
+                        ? 'bg-amber-600/20 border-amber-400 text-white'
+                        : 'bg-amber-100 border-amber-400 text-amber-900'
+                      : theme === 'dark'
+                        ? 'bg-slate-700/30 border-slate-600 text-slate-300 hover:border-slate-500'
+                        : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  <div className="font-bold text-sm">{version.abbreviation}</div>
+                  <div className={`text-xs ${theme === 'dark' ? 'text-slate-400' : 'text-gray-500'}`}>{version.name}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 overflow-y-auto pr-2 custom-scrollbar pb-10">
+            {books?.data.data?.map((b: any) => (
+              <button key={b.id} onClick={() => { setBook(b.id); setChapter(1); setShowPicker(false); }} className={`group relative p-6 rounded-[2rem] text-left border transition-all ${book === b.id ? (theme === 'dark' ? 'bg-amber-600/20 border-amber-400 text-white' : 'bg-amber-100 border-amber-400 text-amber-900') : (theme === 'dark' ? 'bg-slate-700/30 border-slate-600 text-slate-300 hover:border-slate-500' : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300')}`}>
+                <span className={`text-[9px] font-black uppercase tracking-widest block opacity-40 mb-2`}>{b.id}</span>
+                <span className="text-sm font-bold tracking-tight">{b.name}</span>
+                <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Info size={12} className="text-amber-500" />
+                </div>
+              </button>
+            ))}
+          </div>
+        </motion.div>
+      </motion.div>
+    )}
+  </AnimatePresence>
+
+  {showCommand && (
+    <AnimatePresence>
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[70] bg-black/95 backdrop-blur-3xl flex items-center justify-center p-8">
+        <div className="w-full max-w-2xl text-center space-y-12">
+           <motion.div initial={{ scale: 0.8 }} animate={{ scale: 1 }} className="inline-block p-10 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 mb-6">
+              <Sparkles size={64} className="animate-pulse" />
+           </motion.div>
+           <div className="space-y-2">
+             <h2 className="text-5xl font-serif italic">Divine Command</h2>
+             <p className="text-amber-500 text-[9px] font-black uppercase tracking-[0.5em]">Ask and thou shalt receive</p>
+           </div>
+           
+           <div className="relative">
+             <input autoFocus value={commandText} onChange={(e) => setCommandText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && executeCommand()} placeholder="Find the story of the lost sheep..." className="w-full bg-transparent border-b-2 border-white/10 py-10 text-3xl md:text-5xl text-center outline-none focus:border-amber-500 transition-all font-serif italic placeholder:text-white/10" />
+             {isProcessing && <div className="absolute right-0 bottom-10"><RefreshCw className="animate-spin text-amber-500" size={32} /></div>}
+           </div>
+
+           <div className="flex gap-6 justify-center pt-8">
+             <button onClick={() => setShowCommand(false)} className="bg-white/10 hover:bg-white/20 text-white px-8 py-3 rounded-full text-sm font-bold uppercase tracking-widest transition-all">Cancel</button>
+           </div>
+        </div>
+      </motion.div>
+    </AnimatePresence>
+  )}
+
+  <AnimatePresence>
+    {showQuiz && (
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-md flex items-center justify-center p-6">
+        <div className={`${theme === 'dark' ? 'bg-gradient-to-br from-slate-800 to-slate-900 border-slate-600' : 'bg-gradient-to-br from-white to-gray-50 border-gray-200'} p-8 rounded-[3rem] max-w-md w-full shadow-2xl`}>
+          <div className="flex justify-between items-center mb-6">
+            <h2 className={`text-2xl font-serif italic ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>Sacred Quiz</h2>
+            <button onClick={() => setShowQuiz(false)} className={`w-10 h-10 ${theme === 'dark' ? 'bg-slate-700 hover:bg-slate-600' : 'bg-gray-100 hover:bg-gray-200'} rounded-full flex items-center justify-center transition-all`}>
+              <X size={16} className={theme === 'dark' ? 'text-white' : 'text-gray-600'} />
+            </button>
+          </div>
+          
+          {quiz ? (
+            <>
+              <div className={`mb-6 p-4 ${theme === 'dark' ? 'bg-gradient-to-r from-blue-500/20 to-indigo-500/20 border-blue-400/30' : 'bg-gradient-to-r from-purple-100 to-pink-100 border-purple-200'} rounded-2xl`}>
+                <p className={`text-sm ${theme === 'dark' ? 'text-blue-200' : 'text-purple-700'} font-medium text-center`}>Test your knowledge of today's scripture</p>
+              </div>
+              <p className={`text-xl ${theme === 'dark' ? 'text-slate-200' : 'text-gray-700'} mb-8 font-medium`}>{quiz.question}</p>
+              <div className="space-y-3 mb-8">
+                {quiz.options.map((opt: string, i: number) => (
+                  <button 
+                    key={i} 
+                    className={`w-full ${theme === 'dark' ? 'bg-gradient-to-r from-blue-600/20 to-indigo-600/20 border-blue-400/30 text-blue-200 hover:from-blue-600/30 hover:to-indigo-600/30' : 'bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200 text-blue-700 hover:from-blue-100 hover:to-indigo-100'} border p-4 rounded-2xl text-left transition-all font-medium hover:scale-[1.02]`}
+                    onClick={() => {
+                      alert(opt === quiz.answer ? ' Correct! You have divine wisdom!' : ` Not quite. The answer is: ${quiz.answer}`);
+                      setShowQuiz(false);
+                    }}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className={`p-8 text-center ${theme === 'dark' ? 'text-slate-400' : 'text-gray-500'}`}>
+              <Trophy size={48} className="mx-auto mb-4 opacity-50" />
+              <p>No quiz available. Generate a new chapter to create a sacred quiz!</p>
+            </div>
+          )}
+        </div>
+      </motion.div>
+    )}
+  </AnimatePresence>
+
+  <AnimatePresence>
+    {showShare && (
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-md flex items-center justify-center p-6">
+        <div className={`${theme === 'dark' ? 'bg-gradient-to-br from-slate-800 to-slate-900 border-slate-600' : 'bg-gradient-to-br from-white to-gray-50 border-gray-200'} p-8 rounded-[3rem] max-w-md w-full shadow-2xl text-center`}>
+          <div className="flex justify-between items-center mb-8">
+            <h2 className={`text-2xl font-serif italic ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>Share Journey</h2>
+            <button onClick={() => setShowShare(false)} className={`w-10 h-10 ${theme === 'dark' ? 'bg-slate-700 hover:bg-slate-600' : 'bg-gray-100 hover:bg-gray-200'} rounded-full flex items-center justify-center transition-all`}>
+              <X size={16} className={theme === 'dark' ? 'text-white' : 'text-gray-600'} />
+            </button>
+          </div>
+          
+          <div className="space-y-4">
+            <p className={`${theme === 'dark' ? 'text-slate-300' : 'text-gray-600'}`}>Share your sacred journey with others</p>
+            <button onClick={() => {
+              // Capture and share functionality
+              setShowShare(false);
+            }} className={`w-full ${theme === 'dark' ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700' : 'bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600'} text-white p-4 rounded-2xl font-bold uppercase text-xs tracking-widest transition-all`}>
+              Share Image
+            </button>
+            <button onClick={() => setShowShare(false)} className={`w-full mt-6 ${theme === 'dark' ? 'bg-slate-700 hover:bg-slate-600 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'} p-4 rounded-2xl font-bold uppercase text-xs tracking-widest transition-all`}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    )}
+  </AnimatePresence>
+
+  <AnimatePresence>
+    {showGallery && (
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[60] bg-black/95 backdrop-blur-md flex items-center justify-center p-6">
+        <div className={`${theme === 'dark' ? 'bg-gradient-to-br from-slate-800 to-slate-900 border-slate-600' : 'bg-gradient-to-br from-white to-gray-50 border-gray-200'} p-8 rounded-[3rem] max-w-6xl w-full shadow-2xl max-h-[90vh] overflow-y-auto`}>
+          <div className="flex justify-between items-center mb-8">
+            <h2 className={`text-3xl font-serif italic ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>Sacred Gallery</h2>
+            <button onClick={() => setShowGallery(false)} className={`w-12 h-12 ${theme === 'dark' ? 'bg-slate-700 hover:bg-slate-600' : 'bg-gray-100 hover:bg-gray-200'} rounded-full flex items-center justify-center transition-all`}>
+              <X size={20} className={theme === 'dark' ? 'text-white' : 'text-gray-600'} />
+            </button>
+          </div>
+          
+          <div className="space-y-8">
+            <div>
+              <div className="flex items-center gap-2 mb-4">
+                <Image size={20} className={theme === 'dark' ? 'text-blue-400' : 'text-purple-600'} />
+                <h3 className={`text-xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>Cached Images</h3>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {getAllCachedImages().map((img, i) => (
+                  <div key={i} className="relative group cursor-pointer" onClick={() => setImageUrl(`data:image/png;base64,${img.data}`)}>
+                    <img src={`data:image/png;base64,${img.data}`} className="w-full h-24 object-cover rounded-lg" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-lg flex items-end justify-center pb-1">
+                      <span className="text-white text-xs font-bold">{img.book} {img.chapter}</span>
+                    </div>
+                    {i === 0 && (
+                      <div className="absolute top-1 left-1 bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs px-2 py-1 rounded-full font-bold">
+                        NEWEST
+                      </div>
+                    )}
+                    <div className="absolute top-1 right-1 bg-amber-500 text-black text-xs px-2 py-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+                      Set BG
+                    </div>
+                  </div>
+                ))}
+                {getAllCachedImages().length === 0 && (
+                  <p className={`${theme === 'dark' ? 'text-slate-400' : 'text-gray-500'} col-span-full text-center py-8`}>No cached images yet</p>
+                )}
+              </div>
+            </div>
+            
+            <div>
+              <div className="flex items-center gap-2 mb-4">
+                <Music size={20} className={theme === 'dark' ? 'text-amber-400' : 'text-amber-600'} />
+                <h3 className={`text-xl font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>Cached Music</h3>
+              </div>
+              <div className="space-y-2">
+                {getAllCachedMusic().map((music, i) => (
+                  <div key={i} className={`flex items-center justify-between ${theme === 'dark' ? 'bg-slate-700/50' : 'bg-gray-100'} p-3 rounded-xl relative`}>
+                    <div className="flex items-center gap-2">
+                      {i === 0 && (
+                        <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs px-2 py-1 rounded-full font-bold">
+                          NEWEST
+                        </div>
+                      )}
+                      <span className={`${theme === 'dark' ? 'text-white' : 'text-gray-800'} text-sm`}>{music.book} {music.chapter}</span>
+                    </div>
+                    <audio src={`data:audio/mp3;base64,${music.data}`} controls className="h-8" />
+                  </div>
+                ))}
+                {getAllCachedMusic().length === 0 && (
+                  <p className={`${theme === 'dark' ? 'text-slate-400' : 'text-gray-500'} text-center py-8`}>No cached music yet</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+    )}
+  </AnimatePresence>
+
+  <AnimatePresence>
+    {showPrayer && (
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-md flex items-center justify-center p-6">
+        <div className={`${theme === 'dark' ? 'bg-gradient-to-br from-slate-800 to-slate-900 border-slate-600' : 'bg-gradient-to-br from-white to-gray-50 border-gray-200'} p-8 rounded-[3rem] max-w-md w-full shadow-2xl text-center`}>
+          <div className="flex justify-between items-center mb-6">
+            <h2 className={`text-2xl font-serif italic ${theme === 'dark' ? 'text-white' : 'text-gray-800'}`}>Personalized Prayer</h2>
+            <button onClick={() => setShowPrayer(false)} className={`w-10 h-10 ${theme === 'dark' ? 'bg-slate-700 hover:bg-slate-600' : 'bg-gray-100 hover:bg-gray-200'} rounded-full flex items-center justify-center transition-all`}>
+              <X size={16} className={theme === 'dark' ? 'text-white' : 'text-gray-600'} />
+            </button>
+          </div>
+          <div className={`mb-6 p-6 ${theme === 'dark' ? 'bg-gradient-to-r from-pink-500/20 to-rose-500/20 border-pink-400/30' : 'bg-gradient-to-r from-pink-100 to-rose-100 border-pink-200'} rounded-2xl`}>
+            <Heart className={`w-8 h-8 ${theme === 'dark' ? 'text-pink-400' : 'text-pink-500'} mx-auto mb-2`} />
+            <p className={`text-sm ${theme === 'dark' ? 'text-pink-200' : 'text-pink-700'} font-medium`}>Your personal prayer</p>
+          </div>
+          <p className={`text-xl italic ${theme === 'dark' ? 'text-slate-200' : 'text-gray-700'} leading-relaxed mb-8`}>"{prayer}"</p>
+          <button onClick={() => setShowPrayer(false)} className="w-full bg-gradient-to-r from-green-600 to-emerald-600 p-4 rounded-2xl font-bold uppercase text-xs tracking-widest text-white shadow-lg hover:scale-105 transition-all hover:from-green-500 hover:to-emerald-500">
+            Amen
+          </button>
+        </div>
+      </motion.div>
+    )}
+  </AnimatePresence>
+
+  <audio ref={musicRef} src={musicUrl} loop className="hidden" />
+  <audio ref={audioRef} src={audioUrl} className="hidden" />
+    </>
+  );
+};
+
+const GroupChat: React.FC = () => {
+  const { id } = useParams();
+  const [messages, setMessages] = useState<any[]>([]);
+  const [newMessage, setNewMessage] = useState('');
+  const [group, setGroup] = useState<any>(null);  useEffect(() => {
+    if (id) {
+      const groupRef = doc(firestore, 'groups', id);
+      const unsubscribeGroup = onSnapshot(groupRef, snap => setGroup(snap.data()));
+      const q = query(collection(firestore, `groups/${id}/messages`), orderBy('timestamp'));
+      const unsubscribeMessages = onSnapshot(q, snap => setMessages(snap.docs.map(d => ({ id: d.id, ...d.data() }))));
+
+      return () => {
+        unsubscribeGroup();
+        unsubscribeMessages();
+      };
+    }
+  }, [id]);  const sendMessage = async () => {
+    if (id && auth.currentUser && newMessage.trim()) {
+      const addMessageFn = httpsCallable(functions, 'addMessage');
+      await addMessageFn({ groupId: id, text: newMessage });
+      setNewMessage('');
+    }
+  };  return (
+    <div className="min-h-screen bg-gradient-to-br from-black to-gray-900 text-white p-8 flex flex-col">
+      <div className="max-w-3xl mx-auto flex-1 flex flex-col">
+        <h1 className="text-3xl font-serif italic text-gold mb-6">{group?.name}</h1>
+        <div className="flex-1 overflow-y-auto space-y-4 mb-4">
+          {messages.map(m => (
+            <div key={m.id} className="p-4 bg-white/10 rounded-xl border border-gold/20">
+              <p className="text-sm text-gold/70 mb-1">User {m.userId.slice(0,6)}</p>
+              <p>{m.text}</p>
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <input 
+            value={newMessage} 
+            onChange={e => setNewMessage(e.target.value)} 
+            placeholder="Type your message..." 
+            className="flex-1 bg-white/5 border border-gold/20 p-4 rounded-xl text-white"
+            onKeyDown={e => e.key === 'Enter' && sendMessage()}
+          />
+          <button onClick={sendMessage} className="bg-gold/50 text-black p-4 rounded-xl hover:bg-gold/70">Send</button>
+        </div>
+      </div>
+    </div>
+  );
+};const Profile: React.FC = () => {
+  const navigate = useNavigate();
+  const [status, setStatus] = useState<any>({ credits: 0, history: [], bookmarks: [], joinedGroups: [] });  useEffect(() => {
+    if (auth.currentUser) {
+      const userRef = doc(firestore, 'users', auth.currentUser.uid);
+      const unsubscribe = onSnapshot(userRef, snap => setStatus(snap.data() || { credits: 0, history: [], bookmarks: [], joinedGroups: [] }));
+      return unsubscribe;
+    }
+  }, []);  return (
+    <div className="min-h-screen bg-gradient-to-br from-black to-gray-900 text-white p-8">
+      <div className="max-w-2xl mx-auto space-y-8">
+        <h1 className="text-4xl font-serif italic text-gold">Your Sacred Profile</h1>    <div className="p-6 bg-white/10 rounded-2xl border border-gold/20">
+      <h2 className="text-2xl text-gold mb-4 flex items-center gap-2"><History /> Reading History</h2>
+      <div className="space-y-2">
+        {status.history?.map((h: any, i: number) => (
+          <p key={i} className="p-3 bg-black/20 rounded-xl">{h.book} Chapter {h.chapter} - {new Date(h.timestamp).toLocaleDateString()}</p>
+        ))}
+      </div>
+    </div>
+    
+    <div className="p-6 bg-white/10 rounded-2xl border border-gold/20">
+      <h2 className="text-2xl text-gold mb-4 flex items-center gap-2"><Bookmark /> Bookmarks</h2>
+      <div className="space-y-2">
+        {status.bookmarks?.map((b: any, i: number) => (
+          <p key={i} className="p-3 bg-black/20 rounded-xl">{b.book} {b.chapter}:{b.verse.slice(0,50)}... - {new Date(b.timestamp).toLocaleDateString()}</p>
+        ))}
+      </div>
+    </div>
+    
+    <div className="p-6 bg-white/10 rounded-2xl border border-gold/20">
+      <h2 className="text-2xl text-gold mb-4 flex items-center gap-2"><Users /> Joined Groups</h2>
+      <div className="space-y-2">
+        {status.joinedGroups?.map((g: string, i: number) => (
+          <Link key={i} to={`/group/${g}`} className="block p-3 bg-black/20 rounded-xl hover:bg-gold/10">Group ID: {g}</Link>
+        ))}
+      </div>
+    </div>
+    
+    <button onClick={() => navigate('/journey')} className="w-full p-4 bg-gold/50 text-black rounded-xl font-bold hover:bg-gold/70">Return to Journey</button>
+  </div>
+</div>  );
+};const HeavenlyGallery: React.FC = () => {
+  const navigate = useNavigate();
+  const [artifacts, setArtifacts] = useState<any[]>([]);  useEffect(() => {
+    const q = query(collection(firestore, `users/${auth.currentUser?.uid}/heavenly_gallery`), orderBy('timestamp', 'desc'));
+    const unsubscribe = onSnapshot(q, (snap) => setArtifacts(snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))));
+    return unsubscribe;
+  }, []);  return (
+    <div className="min-h-screen bg-[#050505] text-white p-8 md:p-20 overflow-y-auto font-sans">
+      <div className="max-w-7xl mx-auto">
+        <header className="flex justify-between items-end mb-24">
+          <div className="space-y-4">
+            <h1 className="text-7xl font-serif italic tracking-tighter">The Sanctuary</h1>
+            <p className="text-amber-500 uppercase tracking-[0.6em] text-[10px] font-black">Forged Artefacts</p>
+          </div>
+          <button onClick={() => navigate('/journey')} className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center border border-white/10 hover:scale-110 transition-all"><X size={28} /></button>
+        </header>    {artifacts.length === 0 ? (
+      <div className="h-[50vh] bg-white/5 rounded-[4rem] border-2 border-dashed border-white/5 flex flex-col items-center justify-center text-slate-700 gap-8">
+        <Trophy size={64} opacity={0.2} />
+        <span className="text-[10px] font-black uppercase tracking-[0.5em] opacity-40">Thy sanctuary is yet silent.</span>
+      </div>
+    ) : (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-12">
+        {artifacts.map((art) => (
+          <motion.div key={art.id} initial={{ opacity: 0, scale: 0.95 }} whileInView={{ opacity: 1, scale: 1 }} className="group relative aspect-[4/5] rounded-[3.5rem] overflow-hidden border border-white/10 shadow-2xl">
+            <img src={art.imageUrl} className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-1000 group-hover:scale-105" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
+            <div className="absolute bottom-12 left-12 space-y-2">
+              <span className="text-[10px] font-black uppercase tracking-[0.4em] text-amber-500">Divine Artifact</span>
+              <h3 className="text-3xl font-serif italic leading-none">{art.bookId} Chapter {art.chapter}</h3>
+            </div>
+          </motion.div>
+        ))}
+      </div>
+    )}
+  </div>
+</div>  );
+};const root = createRoot(document.getElementById('root')!);
+root.render(<App />);

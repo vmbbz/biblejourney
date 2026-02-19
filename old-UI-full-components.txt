@@ -1,0 +1,468 @@
+
+import React, { useState, useEffect } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom';
+import { initializeApp } from 'firebase/app';
+import { getAuth, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, onAuthStateChanged } from 'firebase/auth';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFirestore, doc, onSnapshot } from 'firebase/firestore';
+import { useQuery, useMutation, useQueryClient, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useSwipeable } from 'react-swipeable';
+import axios from 'axios';
+import html2canvas from 'html2canvas';
+import { loadStripe } from '@stripe/stripe-js';
+import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
+
+// Replace with your Firebase config
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_AUTH_DOMAIN",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_STORAGE_BUCKET",
+  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const functions = getFunctions(app);
+const firestore = getFirestore(app);
+const stripePromise = loadStripe('YOUR_STRIPE_PUBLISHABLE_KEY');
+const queryClient = new QueryClient();
+
+const App: React.FC = () => {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Router>
+        <Elements stripe={stripePromise}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/journey" element={<Journey />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/success" element={<Success />} />
+            <Route path="/cancel" element={<Cancel />} />
+          </Routes>
+        </Elements>
+      </Router>
+    </QueryClientProvider>
+  );
+};
+
+const Home: React.FC = () => {
+  const [user, setUser] = useState<any>(null);
+  const [phone, setPhone] = useState('');
+  const [code, setCode] = useState('');
+  const [confirmationResult, setConfirmationResult] = useState<any>(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      if (u) navigate('/journey');
+    });
+    return unsubscribe;
+  }, [navigate]);
+
+  const signInGmail = async () => {
+    const provider = new GoogleAuthProvider();
+    await signInWithPopup(auth, provider);
+  };
+
+  const signInPhone = async () => {
+    const recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
+    const confirmation = await signInWithPhoneNumber(auth, phone, recaptchaVerifier);
+    setConfirmationResult(confirmation);
+  };
+
+  const verifyCode = async () => {
+    await confirmationResult.confirm(code);
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="min-h-screen bg-gradient-to-br from-indigo-900 to-purple-900 text-white flex flex-col items-center justify-center p-4"
+    >
+      <motion.h1
+        animate={{ y: [0, -10, 0] }}
+        transition={{ repeat: Infinity, duration: 2 }}
+        className="text-5xl font-bold mb-8"
+      >
+        BibleJourney AI
+      </motion.h1>
+      {!user ? (
+        <div className="flex flex-col gap-4 w-full max-w-md">
+          <button onClick={signInGmail} className="bg-gradient-to-r from-red-500 to-orange-500 p-4 rounded-full shadow-lg font-bold">
+            Sign in with Gmail
+          </button>
+          <input
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="Phone number"
+            className="bg-gray-800 p-4 rounded-full text-white outline-none"
+          />
+          <button onClick={signInPhone} className="bg-gradient-to-r from-blue-500 to-purple-500 p-4 rounded-full shadow-lg font-bold">
+            Sign in with Phone
+          </button>
+          {confirmationResult && (
+            <>
+              <input
+                type="text"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="Verification code"
+                className="bg-gray-800 p-4 rounded-full text-white text-center tracking-widest"
+              />
+              <button onClick={verifyCode} className="bg-green-500 p-4 rounded-full shadow-lg font-bold">
+                Verify
+              </button>
+            </>
+          )}
+          <div id="recaptcha-container"></div>
+        </div>
+      ) : (
+        <Link to="/journey" className="bg-gradient-to-r from-green-500 to-teal-500 p-4 rounded-full shadow-lg px-12 font-bold">
+          Enter Journey
+        </Link>
+      )}
+    </motion.div>
+  );
+};
+
+const Journey: React.FC = () => {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [book, setBook] = useState('GEN');
+  const [chapter, setChapter] = useState(1);
+  const [text, setText] = useState('');
+  const [audioUrl, setAudioUrl] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [musicUrl, setMusicUrl] = useState('');
+  const [insights, setInsights] = useState('');
+  const [quiz, setQuiz] = useState<any>(null);
+  const [prayer, setPrayer] = useState('');
+  const [teleprompter, setTeleprompter] = useState(true);
+  const [voiceId, setVoiceId] = useState('default');
+  const [showQuizModal, setShowQuizModal] = useState(false);
+  const [showPrayerModal, setShowPrayerModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [theme, setTheme] = useState('dark');
+
+  const { data: books } = useQuery({
+    queryKey: ['bibleBooks'],
+    queryFn: async () => {
+      const fetchBibleBooks = httpsCallable(functions, 'fetchBibleBooks');
+      return (await fetchBibleBooks()).data as any;
+    },
+  });
+
+  const { data: chapterData } = useQuery({
+    queryKey: ['bible', book, chapter],
+    queryFn: async () => {
+      const fetchBible = httpsCallable(functions, 'fetchBible');
+      return (await fetchBible({ book, chapter })).data as any;
+    },
+  });
+
+  const saveProgressMutation = useMutation({
+    mutationFn: async ({ book, chapter }: { book: string; chapter: number }) => {
+      const saveProgress = httpsCallable(functions, 'saveProgress');
+      return await saveProgress({ book, chapter });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['progress'] }),
+  });
+
+  useEffect(() => {
+    if (chapterData) {
+      setText(chapterData.content || '');
+      generateEnhancements(chapterData.content || '');
+      saveProgressMutation.mutate({ book, chapter });
+    }
+  }, [chapterData]);
+
+  useEffect(() => {
+    if (!auth.currentUser) return;
+    const userRef = doc(firestore, `users/${auth.currentUser?.uid}`);
+    const unsubscribe = onSnapshot(userRef, (snap) => {
+      const data = snap.data();
+      if (data?.progress) {
+        setBook(data.progress.book);
+        setChapter(data.progress.chapter);
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  const generateEnhancements = async (txt: string) => {
+    try {
+      const aiInsightCallable = httpsCallable(functions, 'aiInsight');
+      const insightResponse = await aiInsightCallable({
+        prompt: `Provide a structured JSON response for ${book} ${chapter}: {
+          "summary": "Brief summary for image prompt",
+          "musicTheme": "Theme for music like spiritual calm",
+          "insights": "Key insights",
+          "quiz": {"question": "Quiz question", "options": ["A", "B", "C"], "answer": "A"},
+          "prayer": "Personalized prayer"
+        }`
+      });
+      const parsed = JSON.parse((insightResponse.data as any).content);
+
+      setInsights(parsed.insights);
+      setQuiz(parsed.quiz);
+      setPrayer(parsed.prayer);
+
+      const generateImageCallable = httpsCallable(functions, 'generateImage');
+      const imageResponse = await generateImageCallable({ prompt: parsed.summary });
+      setImageUrl(`data:image/png;base64,${(imageResponse.data as any).image}`);
+
+      const generateMusicCallable = httpsCallable(functions, 'generateMusic');
+      const musicResponse = await generateMusicCallable({ theme: parsed.musicTheme });
+      setMusicUrl(`data:audio/mp3;base64,${(musicResponse.data as any).music}`);
+
+      const ttsCallable = httpsCallable(functions, 'tts');
+      const audioResponse = await ttsCallable({ text: txt, voiceId });
+      setAudioUrl(`data:audio/mpeg;base64,${(audioResponse.data as any).audio}`);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handlers = useSwipeable({
+    onSwipedLeft: () => setChapter((prev) => prev + 1),
+    onSwipedRight: () => setChapter((prev) => Math.max(1, prev - 1)),
+    preventScrollOnSwipe: true,
+  });
+
+  const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
+
+  const captureAndShare = async () => {
+    const canvas = await html2canvas(document.querySelector('#journey-container') as HTMLElement);
+    const img = canvas.toDataURL('image/png');
+    window.open(`https://twitter.com/intent/tweet?text=Check this Bible verse!&url=${encodeURIComponent(img)}&hashtags=BibleJourney`);
+  };
+
+  return (
+    <motion.div
+      {...handlers}
+      id="journey-container"
+      className={`min-h-screen ${theme === 'dark' ? 'bg-black text-white' : 'bg-white text-black'} p-4 flex flex-col relative overflow-hidden`}
+      initial={{ scale: 0.9 }}
+      animate={{ scale: 1 }}
+    >
+      <div className="flex justify-between items-center mb-4 relative z-20">
+        <div className="flex gap-2">
+          <select value={book} onChange={(e) => setBook(e.target.value)} className="bg-gray-800 p-2 rounded text-white outline-none border-none">
+            {books?.data.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+          <input type="number" value={chapter} onChange={(e) => setChapter(+e.target.value)} className="bg-gray-800 p-2 rounded w-20 text-white text-center outline-none border-none" />
+        </div>
+        <div className="flex gap-2">
+          <button onClick={toggleTheme} className="bg-gray-600 p-2 rounded px-4 text-xs font-bold uppercase">{theme === 'dark' ? 'Light' : 'Dark'}</button>
+          <button onClick={() => navigate('/profile')} className="bg-purple-600 p-2 rounded px-4 text-xs font-bold uppercase">Profile</button>
+        </div>
+      </div>
+
+      <div className="relative flex-1 rounded-3xl overflow-hidden shadow-2xl border border-white/5 flex flex-col">
+        <motion.img
+          key={imageUrl}
+          src={imageUrl}
+          alt="Background"
+          className="absolute inset-0 w-full h-full object-cover opacity-60"
+          animate={{ scale: [1, 1.05, 1] }}
+          transition={{ duration: 15, repeat: Infinity, repeatType: 'reverse' }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/90 pointer-events-none" />
+        
+        <div
+          className="relative z-10 flex-1 p-8 overflow-y-auto text-xl md:text-3xl font-serif italic leading-relaxed text-center"
+        >
+          <div className={teleprompter ? 'animate-tele-scroll' : ''} style={{ animationDuration: '60s' }}>
+            <p className="mb-12 shadow-text">{text}</p>
+            {insights && (
+              <motion.div
+                className="mt-12 p-8 bg-purple-900/40 backdrop-blur-xl rounded-[2.5rem] border border-white/10 text-lg md:text-xl not-italic"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+              >
+                <span className="block text-[10px] font-bold text-violet-400 uppercase tracking-widest mb-4">AI Insights</span>
+                {insights}
+              </motion.div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-4 relative z-20 bg-black/40 p-4 rounded-3xl backdrop-blur-xl border border-white/5">
+        <div className="flex flex-col gap-2">
+           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest ml-1">Narration & Mood</span>
+           <audio src={audioUrl} controls className="w-full h-8 opacity-60 hover:opacity-100 transition-opacity" />
+           <audio src={musicUrl} controls autoPlay loop className="w-full h-8 opacity-40 hover:opacity-100 transition-opacity" />
+        </div>
+        
+        <div className="flex flex-wrap gap-4 items-center justify-between">
+          <div className="flex items-center gap-4">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-bold uppercase tracking-widest">
+              <input type="checkbox" checked={teleprompter} onChange={(e) => setTeleprompter(e.target.checked)} className="accent-violet-500" />
+              Scroll
+            </label>
+            <select value={voiceId} onChange={(e) => setVoiceId(e.target.value)} className="bg-gray-800/80 p-2 rounded-xl text-white text-[10px] uppercase font-bold tracking-widest outline-none">
+              <option value="default">Default</option>
+              <option value="dramatic">Dramatic</option>
+            </select>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={() => setShowQuizModal(true)} className="bg-blue-600/20 text-blue-400 border border-blue-500/30 p-2 px-4 rounded-xl text-[10px] font-bold uppercase tracking-widest">Quiz</button>
+            <button onClick={() => setShowPrayerModal(true)} className="bg-green-600/20 text-green-400 border border-green-500/30 p-2 px-4 rounded-xl text-[10px] font-bold uppercase tracking-widest">Prayer</button>
+            <button onClick={() => setShowShareModal(true)} className="bg-amber-600/20 text-amber-400 border border-amber-500/30 p-2 px-4 rounded-xl text-[10px] font-bold uppercase tracking-widest">Share</button>
+          </div>
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {showQuizModal && quiz && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-6">
+            <div className="bg-slate-900 border border-white/10 p-8 rounded-[3rem] max-w-md w-full shadow-2xl">
+              <h2 className="text-2xl font-serif italic mb-6">{quiz.question}</h2>
+              <div className="space-y-3">
+                {quiz.options.map((opt: string, i: number) => (
+                  <button key={i} className="w-full bg-blue-600/20 text-blue-300 border border-blue-500/20 p-4 rounded-2xl text-left hover:bg-blue-600/40 transition-all font-medium">{opt}</button>
+                ))}
+              </div>
+              <button onClick={() => setShowQuizModal(false)} className="w-full mt-8 bg-slate-800 p-4 rounded-2xl font-bold uppercase text-xs tracking-widest">Close</button>
+            </div>
+          </motion.div>
+        )}
+        {showPrayerModal && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-6">
+            <div className="bg-slate-900 border border-white/10 p-8 rounded-[3rem] max-w-md w-full shadow-2xl text-center">
+              <h2 className="text-2xl font-serif italic mb-6">Personalized Prayer</h2>
+              <p className="text-xl italic text-slate-300 leading-relaxed mb-8">"{prayer}"</p>
+              <button onClick={() => setShowPrayerModal(false)} className="w-full bg-green-600 p-4 rounded-2xl font-bold uppercase text-xs tracking-widest">Amen</button>
+            </div>
+          </motion.div>
+        )}
+        {showShareModal && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-6">
+            <div className="bg-slate-900 border border-white/10 p-8 rounded-[3rem] max-w-md w-full shadow-2xl text-center">
+              <h2 className="text-2xl font-serif italic mb-8">Share Journey</h2>
+              <button onClick={captureAndShare} className="w-full bg-amber-600 p-4 rounded-2xl font-bold uppercase text-xs tracking-widest mb-3">Capture & Share on X</button>
+              <button onClick={() => setShowShareModal(false)} className="w-full bg-slate-800 p-4 rounded-2xl font-bold uppercase text-xs tracking-widest">Cancel</button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+};
+
+const Profile: React.FC = () => {
+  const navigate = useNavigate();
+  const stripe = useStripe();
+  const elements = useElements();
+  const [amount, setAmount] = useState(10);
+  const [credits, setCredits] = useState(0);
+  const [subscriptionActive, setSubscriptionActive] = useState(false);
+
+  useEffect(() => {
+    const fetchStatus = async () => {
+      const getUserStatus = httpsCallable(functions, 'getUserStatus');
+      const status = (await getUserStatus()).data as any;
+      setCredits(status.credits);
+      setSubscriptionActive(status.subscriptionActive);
+    };
+    fetchStatus();
+  }, []);
+
+  const handleBuyCredits = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const card = elements?.getElement(CardElement);
+    if (!card) return;
+    const { paymentMethod } = await stripe?.createPaymentMethod({ type: 'card', card }) || { paymentMethod: undefined };
+    if (paymentMethod) {
+      const buyCreditsCallable = httpsCallable(functions, 'buyCredits');
+      await buyCreditsCallable({ amount, paymentMethodId: paymentMethod.id });
+      setCredits((prev) => prev + amount * 10000);
+      alert('Credits purchased successfully!');
+    }
+  };
+
+  const handleSubscribe = async () => {
+    const createSubscriptionCallable = httpsCallable(functions, 'createSubscription');
+    const { data } = await createSubscriptionCallable({ client_reference_id: auth.currentUser?.uid }) as any;
+    const stripeInstance = await stripePromise;
+    await stripeInstance?.redirectToCheckout({ sessionId: data.id });
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      className="min-h-screen bg-gradient-to-br from-purple-900 to-indigo-900 text-white p-6"
+    >
+      <div className="max-w-xl mx-auto space-y-8 pb-10">
+        <div className="flex items-center justify-between">
+           <h1 className="text-4xl font-bold">Profile</h1>
+           <button onClick={() => navigate('/journey')} className="bg-white/10 p-2 px-6 rounded-full text-xs font-bold uppercase tracking-widest">Back</button>
+        </div>
+        
+        <div className="grid grid-cols-2 gap-4">
+          <div className="bg-white/5 p-6 rounded-3xl border border-white/10">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Spirit Credits</p>
+            <p className="text-3xl font-black text-violet-400">{credits.toLocaleString()}</p>
+          </div>
+          <div className="bg-white/5 p-6 rounded-3xl border border-white/10">
+            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Status</p>
+            <p className="text-xl font-black uppercase">{subscriptionActive ? 'Pro Active' : 'Basic Tier'}</p>
+          </div>
+        </div>
+
+        <section className="bg-white/5 p-8 rounded-[2.5rem] border border-white/10">
+          <h2 className="text-xl font-bold mb-6 flex items-center gap-2">Subscription</h2>
+          <p className="text-slate-400 text-sm mb-8 italic">Get unlimited AI narrations, HD image backgrounds, and deep insights for a fixed monthly rate.</p>
+          <button onClick={handleSubscribe} className="w-full bg-green-600 p-4 rounded-2xl font-bold shadow-lg hover:bg-green-500 transition-all">
+            {subscriptionActive ? 'Manage Subscription' : 'Upgrade to Pro ($4.99/mo)'}
+          </button>
+        </section>
+
+        <section className="bg-white/5 p-8 rounded-[2.5rem] border border-white/10">
+          <h2 className="text-xl font-bold mb-6">Buy Credits</h2>
+          <form onSubmit={handleBuyCredits} className="space-y-6">
+            <div className="flex items-center gap-4 bg-black/40 p-4 rounded-2xl border border-white/5">
+              <span className="text-slate-500 font-bold">$</span>
+              <input
+                type="number"
+                value={amount}
+                onChange={(e) => setAmount(+e.target.value)}
+                className="bg-transparent text-xl font-bold text-white flex-1 outline-none"
+              />
+              <span className="text-[10px] text-slate-500 uppercase font-bold">USD</span>
+            </div>
+            <div className="bg-black/40 p-6 rounded-2xl border border-white/5">
+               <CardElement options={{
+                 style: {
+                   base: {
+                     fontSize: '16px',
+                     color: '#fff',
+                     '::placeholder': { color: '#555' },
+                   },
+                 },
+               }} />
+            </div>
+            <button type="submit" className="w-full bg-purple-600 p-4 rounded-2xl font-bold shadow-lg hover:bg-purple-500 transition-all">Buy {amount * 10000} Credits</button>
+          </form>
+        </section>
+        
+        <button onClick={() => auth.signOut()} className="w-full p-4 text-red-400 text-xs font-bold uppercase tracking-widest border border-red-400/20 rounded-2xl">Sign Out</button>
+      </div>
+    </motion.div>
+  );
+};
+
+const Success: React.FC = () => <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center p-8 text-center"><div className="space-y-4"> <h1 className="text-4xl font-serif italic">Divine Subscription Successful!</h1><p className="text-slate-400 mb-8">Your account has been upgraded. Enjoy the immersive word.</p><Link to="/journey" className="bg-violet-600 p-4 px-12 rounded-full font-bold uppercase text-xs tracking-widest">Return to Journey</Link></div></div>;
+const Cancel: React.FC = () => <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center p-8 text-center"><div className="space-y-4"> <h1 className="text-4xl font-serif italic">Subscription Canceled.</h1><p className="text-slate-400 mb-8">No worries, your journey continues on the basic plan.</p><Link to="/profile" className="bg-slate-700 p-4 px-12 rounded-full font-bold uppercase text-xs tracking-widest">Back to Profile</Link></div></div>;
+
+const root = createRoot(document.getElementById('root')!);
+root.render(<App />);

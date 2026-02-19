@@ -1,0 +1,8 @@
+{
+  "requestFramePermissions": [
+    "microphone",
+    "camera"
+  ],
+  "name": "BibleJourney AI",
+  "description": "An immersive, AI-powered scripture experience."
+}
